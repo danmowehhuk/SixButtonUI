@@ -39,7 +39,8 @@ UIElement::UIElement(UIElement&& other) noexcept
       _isFooterPmem(other._isFooterPmem),
       _parent(other._parent),
       _hasId(other._hasId),
-      _isHidden(other._isHidden) {
+      _isHidden(other._isHidden),
+      _isRefreshable(other._isRefreshable) {
 
     other._children = nullptr;
     other._numChildren = 0;

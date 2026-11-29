@@ -31,7 +31,8 @@ enum TestElement : uint8_t {
   MESSAGE_SELECTOR,
   RAM_MESSAGE_SELECTOR,
   PLAIN_ENTER_SELECTOR,
-  WHOLE_NAME_COMBO_BOX
+  WHOLE_NAME_COMBO_BOX,
+  REFRESHABLE_SELECTOR
 };
 
 ViewModel MODEL(UIElement::Type::UNDEFINED);
@@ -85,6 +86,19 @@ void* showRamMessageAtEnter(const char* name, bool namePmem, const char* value,
                             bool valuePmem, void* state) {
   sixButtonUI->showMessage("Wait");
   return captureScreenAtEnter(name, namePmem, value, valuePmem, state);
+}
+
+// State that changes outside the UI, which the refreshable selector shows
+const char* liveOptionName = "old";
+void loadLiveSelectorModel(SelectorModel* model, void* /*state*/) {
+  model->setNumOptions(1);
+  model->setOption(0, liveOptionName, "live");
+}
+
+void* showPopupAtEnter(const char* /*name*/, bool /*namePmem*/, const char* /*value*/,
+                       bool /*valuePmem*/, void* state) {
+  sixButtonUI->showPopup(PopupWidget::Type::USER_CANCELABLE, F("Hello"));
+  return state;
 }
 
 void initializeTextBox(TextInputModel* model, void* /*state*/) {
@@ -236,7 +250,12 @@ SixButtonUI* initSixButtonUI() {
             comboBox(TestElement::WHOLE_NAME_COMBO_BOX)
               ->withTitle(F("WholeNames"))
               ->withModelFunction(loadWholeNameComboBoxModel)
-              ->onEnter(captureSelectorValue)
+              ->onEnter(captureSelectorValue),
+            selector(TestElement::REFRESHABLE_SELECTOR)
+              ->withTitle(F("Live"))
+              ->withModelFunction(loadLiveSelectorModel)
+              ->isRefreshable(true)
+              ->onEnter(showPopupAtEnter)
           ),
         selector(TestElement::SECOND)
           ->withTitle(F("Second"))

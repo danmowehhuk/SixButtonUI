@@ -292,6 +292,46 @@ void testComboBoxWidget_preloadedEnter(TestInvocation* t) {
   t->verifyEqual(capturedSelectionName, F("be"));
 }
 
+void testRefresh_reloadsRefreshable(TestInvocation* t) {
+  t->setName(F("refresh() reloads a refreshable element on poll()"));
+  liveOptionName = "old";
+  t->verify(helper.goToElementById(TestElement::REFRESHABLE_SELECTOR), F("Element not found"));
+  t->verifyEqual(MODEL.getInteractiveLine(), F("old"));
+  liveOptionName = "new";
+  sixButtonUI->refresh();
+  t->verifyEqual(MODEL.getInteractiveLine(), F("old"), F("refresh() should wait for poll()"));
+  sixButtonUI->poll();
+  t->verifyEqual(MODEL.getInteractiveLine(), F("new"));
+  liveOptionName = "old";
+}
+
+void testRefresh_keepsOtherElements(TestInvocation* t) {
+  t->setName(F("refresh() leaves an element that isn't refreshable"));
+  t->verify(helper.goToElementById(TestElement::TEXTBOX), F("Element not found"));
+  helper.pressAndReleaseDown();
+  t->verifyEqual(MODEL.getInteractiveLine(), F("bas"));
+  sixButtonUI->refresh();
+  sixButtonUI->poll();
+  t->verifyEqual(MODEL.getInteractiveLine(), F("bas"), F("the entry should be kept"));
+}
+
+void testRefresh_waitsForPopup(TestInvocation* t) {
+  t->setName(F("refresh() waits until a popup is dismissed"));
+  liveOptionName = "old";
+  t->verify(helper.goToElementById(TestElement::REFRESHABLE_SELECTOR), F("Element not found"));
+  helper.pressAndReleaseSelectEnter(); // shows a popup
+  t->verify(MODEL.getType() == UIElement::Type::POPUP, F("expected the popup"));
+  liveOptionName = "new";
+  sixButtonUI->refresh();
+  sixButtonUI->poll();
+  t->verify(MODEL.getType() == UIElement::Type::POPUP, F("the popup should stay"));
+  helper.pressAndReleaseSelectEnter();
+  t->verifyEqual(MODEL.getInteractiveLine(), F("old"), F("expected the covered screen"));
+  sixButtonUI->poll();
+  t->verifyEqual(MODEL.getInteractiveLine(), F("new"));
+  liveOptionName = "old";
+}
+
 void testWizardWidget_coreFunctionality(TestInvocation* t) {
   t->setName(F("Wizard core functionality"));
   t->verify(helper.goToElementById(TestElement::FULL_WIZARD), F("Element not found"));
@@ -395,6 +435,9 @@ int main() {
     testComboBoxWidget_keepsSelection,
     testComboBoxWidget_keepsSelectionWhenRightFindsNothing,
     testComboBoxWidget_preloadedEnter,
+    testRefresh_reloadsRefreshable,
+    testRefresh_keepsOtherElements,
+    testRefresh_waitsForPopup,
     testWizardWidget_coreFunctionality,
     testWizardWidget_emptyModel,
     testRootLevelSelectionPreserved,

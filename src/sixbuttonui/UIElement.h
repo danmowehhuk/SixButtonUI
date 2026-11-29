@@ -44,6 +44,10 @@ class UIElement {
     bool isHidden() const { return _isHidden; };
     bool hasId() const { return _hasId; };
 
+    // Whether SixButtonUI::refresh() reloads this element's model when it's
+    // shown (see isRefreshable(bool)).
+    bool isRefreshable() const { return _isRefreshable; };
+
     // Make the class pure virtual
     virtual ~UIElement() = 0;
 
@@ -72,6 +76,7 @@ class UIElement {
     UIElement* _parent = nullptr;
     const bool _hasId = false;
     bool _isHidden = false; // If true, can only be accessed via goTo()
+    bool _isRefreshable = false;
 
     // Grant friend access to all UIElementBase specializations
     template <typename DerivedElement>
@@ -104,6 +109,14 @@ class UIElementBase: public UIElement {
     DerivedElement* withFooter(const char* footer, bool pmem = false);
     DerivedElement* withFooter(const FlashStr* footer);
     DerivedElement* setHidden(bool hidden);
+
+    // Marks an element whose model shows state that changes outside the UI,
+    // such as an active selection the system changes. SixButtonUI::refresh()
+    // reloads a refreshable element's model from its model function when
+    // it's shown, and leaves any other element as it is, so nothing being
+    // entered is lost. Elements aren't refreshable by default.
+    DerivedElement* isRefreshable(bool refreshable);
+    using UIElement::isRefreshable;
 
     template <typename... Args>
     DerivedElement* withSubNodes(UIElement* subNode, Args... moreSubNodes);
@@ -171,6 +184,12 @@ DerivedElement* UIElementBase<DerivedElement>::withFooter(const FlashStr* footer
 template <typename DerivedElement>
 DerivedElement* UIElementBase<DerivedElement>::setHidden(bool hidden) {
   _isHidden = hidden;
+  return static_cast<DerivedElement*>(this);
+};
+
+template <typename DerivedElement>
+DerivedElement* UIElementBase<DerivedElement>::isRefreshable(bool refreshable) {
+  _isRefreshable = refreshable;
   return static_cast<DerivedElement*>(this);
 };
 
