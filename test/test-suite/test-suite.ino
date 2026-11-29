@@ -345,6 +345,31 @@ void testRefresh_waitsForPopup(TestInvocation* t) {
   liveOptionName = "old";
 }
 
+void testShowPopup_outsideHandler(TestInvocation* t) {
+  t->setName(F("showPopup() outside a handler shows on poll()"));
+  t->verify(helper.goToElementById(TestElement::MAIN_MENU), F("Element not found"));
+  helper.pressAndReleaseDown();
+  t->verifyEqual(MODEL.getInteractiveLine_P(), F("Second"));
+  sixButtonUI->showPopup(PopupWidget::Type::USER_CANCELABLE, F("Hello"));
+  sixButtonUI->poll();
+  t->verify(MODEL.getType() == UIElement::Type::POPUP, F("expected the popup"));
+  t->verifyEqual(MODEL.getTitleLine_P(), F("Hello"));
+  helper.pressAndReleaseSelectEnter();
+  t->verifyEqual(MODEL.getTitleLine_P(), F("Main Menu"), F("expected the covered screen"));
+  t->verifyEqual(MODEL.getInteractiveLine_P(), F("Second"), F("the selection should be kept"));
+}
+
+void testDismissPopup_outsideHandler(TestInvocation* t) {
+  t->setName(F("dismissPopup() outside a handler shows on poll()"));
+  t->verify(helper.goToElementById(TestElement::MAIN_MENU), F("Element not found"));
+  sixButtonUI->showPopup(PopupWidget::Type::USER_CANCELABLE, F("Hello"));
+  sixButtonUI->poll();
+  sixButtonUI->dismissPopup();
+  sixButtonUI->poll();
+  t->verify(MODEL.getType() != UIElement::Type::POPUP, F("the popup should be gone"));
+  t->verifyEqual(MODEL.getTitleLine_P(), F("Main Menu"), F("expected the covered screen"));
+}
+
 void testWizardWidget_coreFunctionality(TestInvocation* t) {
   t->setName(F("Wizard core functionality"));
   t->verify(helper.goToElementById(TestElement::FULL_WIZARD), F("Element not found"));
@@ -470,6 +495,8 @@ void setup() {
     testRefresh_keepsOtherElements,
     testRefresh_fromOnEnter,
     testRefresh_waitsForPopup,
+    testShowPopup_outsideHandler,
+    testDismissPopup_outsideHandler,
     testWizardWidget_coreFunctionality,
     testWizardWidget_emptyModel,
     testRootLevelSelectionPreserved,
