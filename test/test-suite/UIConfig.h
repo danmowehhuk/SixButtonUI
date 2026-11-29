@@ -31,7 +31,9 @@ enum TestElement : uint8_t {
   MESSAGE_SELECTOR,
   RAM_MESSAGE_SELECTOR,
   PLAIN_ENTER_SELECTOR,
-  WHOLE_NAME_COMBO_BOX
+  WHOLE_NAME_COMBO_BOX,
+  REFRESHABLE_SELECTOR,
+  REFRESH_AT_ENTER_SELECTOR
 };
 
 ViewModel MODEL(UIElement::Type::UNDEFINED);
@@ -85,6 +87,29 @@ void* showRamMessageAtEnter(const char* name, bool namePmem, const char* value,
                             bool valuePmem, void* state) {
   sixButtonUI->showMessage("Wait");
   return captureScreenAtEnter(name, namePmem, value, valuePmem, state);
+}
+
+// State that changes outside the UI, which the refreshable selector shows
+const char* liveOptionName = "old";
+void loadLiveSelectorModel(SelectorModel* model, void* /*state*/) {
+  model->setNumOptions(1);
+  model->setOption(0, liveOptionName, "live");
+}
+
+// Changes the live state and asks for a refresh while staying put, as an
+// onEnter function whose save changes what the screen shows might
+void* refreshAtEnter(const char* /*name*/, bool /*namePmem*/, const char* /*value*/,
+                     bool /*valuePmem*/, void* state) {
+  liveOptionName = "new";
+  sixButtonUI->refresh();
+  sixButtonUI->unsetNext();
+  return state;
+}
+
+void* showPopupAtEnter(const char* /*name*/, bool /*namePmem*/, const char* /*value*/,
+                       bool /*valuePmem*/, void* state) {
+  sixButtonUI->showPopup(PopupWidget::Type::USER_CANCELABLE, F("Hello"));
+  return state;
 }
 
 void initializeTextBox(TextInputModel* model, void* /*state*/) {
@@ -236,7 +261,17 @@ SixButtonUI* initSixButtonUI() {
             comboBox(TestElement::WHOLE_NAME_COMBO_BOX)
               ->withTitle(F("WholeNames"))
               ->withModelFunction(loadWholeNameComboBoxModel)
-              ->onEnter(captureSelectorValue)
+              ->onEnter(captureSelectorValue),
+            selector(TestElement::REFRESHABLE_SELECTOR)
+              ->withTitle(F("Live"))
+              ->withModelFunction(loadLiveSelectorModel)
+              ->setRefreshable(true)
+              ->onEnter(showPopupAtEnter),
+            selector(TestElement::REFRESH_AT_ENTER_SELECTOR)
+              ->withTitle(F("LiveAtEnter"))
+              ->withModelFunction(loadLiveSelectorModel)
+              ->setRefreshable(true)
+              ->onEnter(refreshAtEnter)
           ),
         selector(TestElement::SECOND)
           ->withTitle(F("Second"))

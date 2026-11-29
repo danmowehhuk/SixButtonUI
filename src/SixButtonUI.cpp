@@ -61,6 +61,15 @@ void SixButtonUI::poll(void* /*state*/) {
     }
 #endif
   }
+  // Dismissing a popup restores the widget it covered as it was, so a
+  // refresh waits for that.
+  if (_refreshPending && _currConfig && _currConfig->type != UIElement::Type::POPUP) {
+    _refreshPending = false;
+    if (_currConfig->isRefreshable()) {
+      reload();
+      render();
+    }
+  }
 }
 
 void SixButtonUI::render() {
@@ -188,6 +197,10 @@ void SixButtonUI::unsetNext() {
 void SixButtonUI::reload() {
   // Force SixButtonUI to reload the current widget
   _forceReloadWidget = true;
+}
+
+void SixButtonUI::refresh() {
+  _refreshPending = true;
 }
 
 void SixButtonUI::showPopup(PopupWidget::Type type, const FlashStr* message) {
