@@ -36,6 +36,7 @@ class SixButtonUITestHelper {
     };
 
     void reset() {
+      _ui->_refreshPending = false;
       resetLastSelected(_ui->_nav);
       _ui->_rootElementIdx = 0;
       goToRoot();

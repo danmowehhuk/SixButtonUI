@@ -32,7 +32,8 @@ enum TestElement : uint8_t {
   RAM_MESSAGE_SELECTOR,
   PLAIN_ENTER_SELECTOR,
   WHOLE_NAME_COMBO_BOX,
-  REFRESHABLE_SELECTOR
+  REFRESHABLE_SELECTOR,
+  REFRESH_AT_ENTER_SELECTOR
 };
 
 ViewModel MODEL(UIElement::Type::UNDEFINED);
@@ -93,6 +94,16 @@ const char* liveOptionName = "old";
 void loadLiveSelectorModel(SelectorModel* model, void* /*state*/) {
   model->setNumOptions(1);
   model->setOption(0, liveOptionName, "live");
+}
+
+// Changes the live state and asks for a refresh while staying put, as an
+// onEnter function whose save changes what the screen shows might
+void* refreshAtEnter(const char* /*name*/, bool /*namePmem*/, const char* /*value*/,
+                     bool /*valuePmem*/, void* state) {
+  liveOptionName = "new";
+  sixButtonUI->refresh();
+  sixButtonUI->unsetNext();
+  return state;
 }
 
 void* showPopupAtEnter(const char* /*name*/, bool /*namePmem*/, const char* /*value*/,
@@ -255,7 +266,12 @@ SixButtonUI* initSixButtonUI() {
               ->withTitle(F("Live"))
               ->withModelFunction(loadLiveSelectorModel)
               ->isRefreshable(true)
-              ->onEnter(showPopupAtEnter)
+              ->onEnter(showPopupAtEnter),
+            selector(TestElement::REFRESH_AT_ENTER_SELECTOR)
+              ->withTitle(F("LiveAtEnter"))
+              ->withModelFunction(loadLiveSelectorModel)
+              ->isRefreshable(true)
+              ->onEnter(refreshAtEnter)
           ),
         selector(TestElement::SECOND)
           ->withTitle(F("Second"))

@@ -44,8 +44,8 @@ class UIElement {
     bool isHidden() const { return _isHidden; };
     bool hasId() const { return _hasId; };
 
-    // Whether SixButtonUI::refresh() reloads this element's model when it's
-    // shown (see isRefreshable(bool)).
+    // Whether SixButtonUI::refresh() reloads this element if it's the
+    // current element (see isRefreshable(bool)).
     bool isRefreshable() const { return _isRefreshable; };
 
     // Make the class pure virtual
@@ -112,9 +112,11 @@ class UIElementBase: public UIElement {
 
     // Marks an element whose model shows state that changes outside the UI,
     // such as an active selection the system changes. SixButtonUI::refresh()
-    // reloads a refreshable element's model from its model function when
-    // it's shown, and leaves any other element as it is, so nothing being
-    // entered is lost. Elements aren't refreshable by default.
+    // reloads the current element from its model function if it's
+    // refreshable, and leaves any other element as it is. Reloading
+    // recreates the widget, which also resets its cursor, a wizard's step
+    // and anything entered on it, so don't mark elements that take text.
+    // Elements aren't refreshable by default.
     DerivedElement* isRefreshable(bool refreshable);
     using UIElement::isRefreshable;
 

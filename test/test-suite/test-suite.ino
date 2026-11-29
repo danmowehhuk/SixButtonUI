@@ -307,6 +307,25 @@ void testRefresh_keepsOtherElements(TestInvocation* t) {
   sixButtonUI->refresh();
   sixButtonUI->poll();
   t->verifyEqual(MODEL.getInteractiveLine(), F("bas"), F("the entry should be kept"));
+  // The refresh was used up, so it doesn't reach the next screen.
+  liveOptionName = "old";
+  t->verify(helper.goToElementById(TestElement::REFRESHABLE_SELECTOR), F("Element not found"));
+  liveOptionName = "new";
+  sixButtonUI->poll();
+  t->verifyEqual(MODEL.getInteractiveLine(), F("old"), F("no refresh should be left"));
+  liveOptionName = "old";
+}
+
+void testRefresh_fromOnEnter(TestInvocation* t) {
+  t->setName(F("refresh() from an onEnter function waits for poll()"));
+  liveOptionName = "old";
+  t->verify(helper.goToElementById(TestElement::REFRESH_AT_ENTER_SELECTOR), F("Element not found"));
+  helper.pressAndReleaseSelectEnter();
+  t->verifyEqual(MODEL.getTitleLine_P(), F("LiveAtEnter"), F("should stay on the element"));
+  t->verifyEqual(MODEL.getInteractiveLine(), F("old"), F("refresh() should wait for poll()"));
+  sixButtonUI->poll();
+  t->verifyEqual(MODEL.getInteractiveLine(), F("new"));
+  liveOptionName = "old";
 }
 
 void testRefresh_waitsForPopup(TestInvocation* t) {
@@ -449,6 +468,7 @@ void setup() {
     testComboBoxWidget_preloadedEnter,
     testRefresh_reloadsRefreshable,
     testRefresh_keepsOtherElements,
+    testRefresh_fromOnEnter,
     testRefresh_waitsForPopup,
     testWizardWidget_coreFunctionality,
     testWizardWidget_emptyModel,
