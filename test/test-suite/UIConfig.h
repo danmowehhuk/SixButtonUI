@@ -265,12 +265,12 @@ SixButtonUI* initSixButtonUI() {
             selector(TestElement::REFRESHABLE_SELECTOR)
               ->withTitle(F("Live"))
               ->withModelFunction(loadLiveSelectorModel)
-              ->isRefreshable(true)
+              ->setRefreshable(true)
               ->onEnter(showPopupAtEnter),
             selector(TestElement::REFRESH_AT_ENTER_SELECTOR)
               ->withTitle(F("LiveAtEnter"))
               ->withModelFunction(loadLiveSelectorModel)
-              ->isRefreshable(true)
+              ->setRefreshable(true)
               ->onEnter(refreshAtEnter)
           ),
         selector(TestElement::SECOND)

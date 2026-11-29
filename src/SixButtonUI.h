@@ -47,11 +47,11 @@ class SixButtonUI: public EventSource {
     // Reload the current widget, refreshing the model
     void reload();
 
-    // For another part of the system that changed state the UI shows, e.g. from an
-    // event handler: on the next poll(), reloads the current element, recreating its
-    // widget, if it's refreshable (see UIElementBase::isRefreshable(bool)) and draws it,
-    // and otherwise leaves the screen as it is, so text being entered isn't lost. A popup
-    // keeps it waiting until the popup is dismissed. Safe to call from inside an onEnter
+    // Shows the current screen again after state it shows changed outside the UI, e.g.
+    // in an event handler. On the next poll(), a refreshable element (see
+    // UIElementBase::setRefreshable()) is rebuilt from its model function and drawn. Any
+    // other element is left as it is, so text being entered isn't lost. While a popup is
+    // shown, the refresh waits until it's dismissed. Safe to call from an onEnter
     // function.
     void refresh();
 

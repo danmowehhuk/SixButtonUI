@@ -45,7 +45,7 @@ class UIElement {
     bool hasId() const { return _hasId; };
 
     // Whether SixButtonUI::refresh() reloads this element if it's the
-    // current element (see isRefreshable(bool)).
+    // current element (see setRefreshable()).
     bool isRefreshable() const { return _isRefreshable; };
 
     // Make the class pure virtual
@@ -117,8 +117,7 @@ class UIElementBase: public UIElement {
     // recreates the widget, which also resets its cursor, a wizard's step
     // and anything entered on it, so don't mark elements that take text.
     // Elements aren't refreshable by default.
-    DerivedElement* isRefreshable(bool refreshable);
-    using UIElement::isRefreshable;
+    DerivedElement* setRefreshable(bool refreshable);
 
     template <typename... Args>
     DerivedElement* withSubNodes(UIElement* subNode, Args... moreSubNodes);
@@ -190,7 +189,7 @@ DerivedElement* UIElementBase<DerivedElement>::setHidden(bool hidden) {
 };
 
 template <typename DerivedElement>
-DerivedElement* UIElementBase<DerivedElement>::isRefreshable(bool refreshable) {
+DerivedElement* UIElementBase<DerivedElement>::setRefreshable(bool refreshable) {
   _isRefreshable = refreshable;
   return static_cast<DerivedElement*>(this);
 };
