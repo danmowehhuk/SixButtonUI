@@ -61,7 +61,9 @@ class SixButtonUI: public EventSource {
 
     // Show a message to the user. Depending on the type, the message may be dismissed by the
     // user, or automatically dismissed after a timeout. The FATAL option is not cancellable,
-    // requiring a reset of the system to make SixButtonUI responsive again.
+    // requiring a reset of the system to make SixButtonUI responsive again. Called from an
+    // onEnter function, the popup shows when it returns; called from anywhere else, such as
+    // an event handler, it shows on the next poll(). dismissPopup() works the same way.
     void showPopup(PopupWidget::Type type, const FlashStr* message);
     void showPopup(PopupWidget::Type type, uint16_t duration, const FlashStr* message);
     void showPopup(PopupWidget::Type type, const char* message, bool allocate = true);
@@ -135,6 +137,9 @@ class SixButtonUI: public EventSource {
 
     // refresh() was called, and the next poll() hasn't handled it yet
     bool _refreshPending = false;
+
+    // A popup was shown or dismissed and hasn't been rendered since
+    bool _renderPending = false;
 
     // The state object and SixButtonUI itself are stored to be made 
     // available to the widget model for use in button event handlers.

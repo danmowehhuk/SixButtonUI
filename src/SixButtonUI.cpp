@@ -39,12 +39,14 @@ void SixButtonUI::setup() {
 }
 
 void SixButtonUI::poll(void* /*state*/) {
+  // A popup shown or dismissed outside a button handler isn't drawn yet.
+  if (_renderPending) render();
   /*
    * The state object (if any) sent from Eventuino is not used. Instead,
    * the current widget's own model is passed so it can be made available
    * within the event handler callbacks (e.g. onPressed, onReleased).
    */ 
-  if (_currWidget->getModel()) {
+  if (_currWidget && _currWidget->getModel()) {
     _down.poll(_currWidget->getModel());
     _up.poll(_currWidget->getModel());
     _left.poll(_currWidget->getModel());
@@ -74,6 +76,7 @@ void SixButtonUI::poll(void* /*state*/) {
 
 void SixButtonUI::render() {
 
+  _renderPending = false;
   clearHandlers();
   _oldCurrConfig = nullptr;
 
@@ -241,6 +244,7 @@ void SixButtonUI::showPopupRaw(PopupWidget::Type type, uint16_t duration, const 
     _timer.start(duration);
   }
   setNext(popupElement);
+  _renderPending = true;
 }
 
 void SixButtonUI::showErrorPopup(const FlashStr* message) {
@@ -273,6 +277,7 @@ void SixButtonUI::dismissPopup() {
   _currConfig = savedConfig;
   _currWidget = savedWidget;
   _state = savedState;
+  _renderPending = true;
 }
 
 void SixButtonUI::menuBack() {
