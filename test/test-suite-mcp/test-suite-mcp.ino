@@ -4,6 +4,7 @@ void setup() {
   Serial.begin(9600);
   while (!Serial);
 
+  // The AVR suite also tests "poll() reads and dispatches codes received on UART0"; Serial's receive buffer can't be fed in a simulator.
   TestFunction tests[] = {
     testParser_validCodes,
     testParser_ignoresGarbagePrefix,

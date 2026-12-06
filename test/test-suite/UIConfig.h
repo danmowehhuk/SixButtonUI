@@ -136,16 +136,16 @@ void loadWholeNameComboBoxModel(SelectorModel* model, void* /*state*/) {
   const char* searchPrefix = model->getSearchPrefix();
   if (!searchPrefix || searchPrefix[0] == '\0') {
     model->setNumOptions(3);
-    model->setOptionRaw(0, "Big Muff", false, "1", false);
-    model->setOptionRaw(1, "Boss DD-7", false, "2", false);
-    model->setOptionRaw(2, "Cry Baby", false, "3", false);
+    model->setOptionRaw(0, "Big Top", false, "1", false);
+    model->setOptionRaw(1, "Bow Tie", false, "2", false);
+    model->setOptionRaw(2, "Cup Cake", false, "3", false);
   } else if (strcmp(searchPrefix, "B") == 0) {
     model->setNumOptions(2);
-    model->setOptionRaw(0, "ig Muff", false, "1", false);
-    model->setOptionRaw(1, "oss DD-7", false, "2", false);
+    model->setOptionRaw(0, "ig Top", false, "1", false);
+    model->setOptionRaw(1, "ow Tie", false, "2", false);
   } else if (strcmp(searchPrefix, "Bo") == 0) {
     model->setNumOptions(1);
-    model->setOptionRaw(0, "ss DD-7", false, "2", false);
+    model->setOptionRaw(0, "w Tie", false, "2", false);
   } else {
     model->setNumOptions(0);
   }
