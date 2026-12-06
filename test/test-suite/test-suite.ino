@@ -251,19 +251,19 @@ void testPreloadedComboBoxWidget(TestInvocation* t) {
 void testComboBoxWidget_keepsSelection(TestInvocation* t) {
   t->setName(F("ComboBox keeps the selected name through Right and Left"));
   t->verify(helper.goToElementById(TestElement::WHOLE_NAME_COMBO_BOX), F("Element not found"));
-  t->verifyEqual(MODEL.getInteractiveLine(), F("Big Muff"));
+  t->verifyEqual(MODEL.getInteractiveLine(), F("Big Top"));
   helper.pressAndReleaseDown();
-  t->verifyEqual(MODEL.getInteractiveLine(), F("Boss DD-7"));
+  t->verifyEqual(MODEL.getInteractiveLine(), F("Bow Tie"));
   helper.pressAndReleaseRight();
-  t->verifyEqual(MODEL.getInteractiveLine(), F("Boss DD-7"), F("Right moved off the selected name"));
+  t->verifyEqual(MODEL.getInteractiveLine(), F("Bow Tie"), F("Right moved off the selected name"));
   t->verify(MODEL.cursorPosition == 1, F("Expected cursor at 1"));
   helper.pressAndReleaseRight();
-  t->verifyEqual(MODEL.getInteractiveLine(), F("Boss DD-7"));
+  t->verifyEqual(MODEL.getInteractiveLine(), F("Bow Tie"));
   t->verify(MODEL.cursorPosition == 2, F("Expected cursor at 2"));
   helper.pressAndReleaseLeft();
-  t->verifyEqual(MODEL.getInteractiveLine(), F("Boss DD-7"), F("Left moved off the selected name"));
+  t->verifyEqual(MODEL.getInteractiveLine(), F("Bow Tie"), F("Left moved off the selected name"));
   helper.pressAndReleaseLeft();
-  t->verifyEqual(MODEL.getInteractiveLine(), F("Boss DD-7"), F("Left moved off the selected name"));
+  t->verifyEqual(MODEL.getInteractiveLine(), F("Bow Tie"), F("Left moved off the selected name"));
   t->verify(MODEL.cursorPosition == 0, F("Expected cursor at 0"));
 }
 

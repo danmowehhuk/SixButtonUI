@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { parseDisplayLine } from "../dist/display.js";
 
 test("places each piece of text at its position, whatever the order", () => {
-  assert.deepEqual(parseDisplayLine("6BUI=>'@1,0;>Phaser@0,0;Effects'"), ["Effects", ">Phaser"]);
+  assert.deepEqual(parseDisplayLine("6BUI=>'@1,0;>Apples@0,0;Fruit'"), ["Fruit", ">Apples"]);
 });
 
 test("fills columns moved past with spaces", () => {
