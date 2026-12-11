@@ -131,3 +131,54 @@ screen's view model line, if the render function drew anything.
   or ROM characters) appears as `\xHH`, its code in hex, since what it
   looks like depends on the display's character set. It still counts as
   one column.
+
+## Test client
+
+`dist/testClient.js` lets a test suite drive the device through this server,
+for regression tests of an app's menus: which screen each press leads to,
+what it shows, and how its popups behave. `SixButtonTestClient.start()` runs
+the server as a child process and talks to it as an MCP client.
+
+```js
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { SixButtonTestClient } from "./tools/mcp-server/dist/testClient.js";
+
+let ui;
+before(async () => {
+  ui = await SixButtonTestClient.start({ env: { SIXBUTTON_BAUD_RATE: "115200" } });
+  await ui.connect();
+});
+after(() => ui.close());
+
+test("Down moves to the second item", async () => {
+  const screen = await ui.down();
+  assert.equal(screen.interactive, "Second item");
+  assert.ok(screen.hasPrev);
+});
+```
+
+The device sends a screen only when it redraws, without acknowledging a
+press, so `press()` (and `up()`, `down()`, `left()`, `right()`, `enter()`,
+`menu()`) returns the screen the press led to like this:
+
+- It waits up to `noRedrawMs` (400) for a newer screen. None means the press
+  changed nothing, and the current screen is returned.
+- While the newest screen is a popup the app shows during an action (a POPUP
+  that isn't cancelable and has no id, such as "Saving..."), it waits for the
+  next, failing after `actionTimeoutMs` (10000).
+- It then takes the last of a burst of redraws, waiting until `settleMs`
+  (100) passes with no newer screen.
+
+Other calls:
+
+- `connect(port?)` starts a session, resetting the board, and returns its
+  first screen. `restart()` ends the session and starts another.
+- `screen()` returns the last screen the device sent.
+- `pressUntil(button, done, maxPresses = 20)` presses until `done(screen)`.
+- `dismissPopup()` dismisses a popup that can be dismissed.
+- `close()` ends the session and the server. It never throws, so a suite can
+  always call it, even after a failure.
+
+`env` is added to the server's environment (see Configuration), and
+`serverPath` runs another build of the server.
