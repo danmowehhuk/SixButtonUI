@@ -6,14 +6,19 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { SixButtonTestClient } from "../dist/testClient.js";
 
-function screenLine(interactive, { type = "SELECTOR", id = "2", isCancelable = 0 } = {}) {
+function screenLine(interactive, { type = "SELECTOR", id = "2", title = "Items", isCancelable = 0 } = {}) {
   return (
-    `6BUI->'type=${type};id=${id};title=Items;instr=;interactive=${interactive};footer=;` +
+    `6BUI->'type=${type};id=${id};title=${title};instr=;interactive=${interactive};footer=;` +
     `cursor=NO_CURSOR;cursorPos=0;hasNext=0;hasPrev=0;isSelected=0;isSelectable=0;isCancelable=${isCancelable}'`
   );
 }
 
-const SAVING = screenLine("Saving...", { type: "POPUP", id: "none" });
+// A message the app shows while an action runs, as showMessage() sends it.
+const SAVING = screenLine("", { type: "POPUP", id: "none", title: "Saving..." });
+
+function displayLine(text) {
+  return `6BUI=>'@0,0;${text}'`;
+}
 
 // Starts the scripted device. got holds the press codes it has received.
 async function startDevice() {
@@ -47,10 +52,10 @@ async function startClient(device, options = {}) {
   });
 }
 
-// Connects, with the device drawing its first screen shortly after, as a
-// board does after its reset.
+// Connects, with the device drawing its first screen when the port opens, as
+// a board does after the reset that opening its port causes.
 async function connectWithBoot(client, device, interactive = "boot") {
-  device.send([screenLine(interactive)], 300);
+  device.on("open", [screenLine(interactive)], 50);
   return client.connect();
 }
 
@@ -121,6 +126,40 @@ test("press waits past a transient popup", async () => {
   });
 });
 
+test("press returns the display rows that follow its screen", async () => {
+  await withSession({}, async (client, device) => {
+    device.on("DN", [screenLine("b"), { line: displayLine("b row"), after_ms: 30 }]);
+    assert.deepEqual((await client.press("DN")).display, ["b row"]);
+  });
+});
+
+test("connect returns the display rows of the first screen", async () => {
+  const device = await startDevice();
+  const client = await startClient(device);
+  try {
+    device.on("open", [screenLine("boot"), { line: displayLine("boot row"), after_ms: 30 }], 50);
+    assert.deepEqual((await client.connect()).display, ["boot row"]);
+  } finally {
+    await client.close();
+    device.stop();
+  }
+});
+
+test("press waits past a transient popup that follows the first redraw", async () => {
+  await withSession({}, async (client, device) => {
+    device.on("EN", [screenLine("list"), { line: SAVING, after_ms: 60 },
+                     { line: screenLine("done"), after_ms: 1400 }]);
+    assert.equal((await client.press("EN")).interactive, "done");
+  });
+});
+
+test("isTransient decides which popups press waits past", async () => {
+  await withSession({ isTransient: () => false }, async (client, device) => {
+    device.on("EN", [SAVING]);
+    assert.equal((await client.press("EN")).title, "Saving...");
+  });
+});
+
 test("a transient popup that never ends fails", async () => {
   await withSession({ actionTimeoutMs: 800 }, async (client, device) => {
     device.on("EN", [SAVING]);
@@ -150,7 +189,7 @@ test("restart returns the first screen again", async () => {
   await withSession({}, async (client, device) => {
     device.on("DN", [screenLine("b")]);
     await client.press("DN");
-    device.send([screenLine("boot again")], 300);
+    device.on("open", [screenLine("boot again")], 50);
     assert.equal((await client.restart()).interactive, "boot again");
   });
 });

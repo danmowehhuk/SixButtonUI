@@ -4,7 +4,12 @@
 #   {"send": [lines], "delay_ms": n}             writes lines after n ms
 #   {"on": "DN", "send": [lines], "delay_ms": n}  writes them each time that
 #                                                 press code arrives
-# Each "6BUI: <code>" line the device receives is printed as "got <code>".
+#   {"on": "open", ...}                           ...each time the server
+#                                                 opens the port, as a board
+#                                                 boots when its port opens
+# A line in "send" may instead be {"line": text, "after_ms": n}, written n ms
+# after the lines before it. Each "6BUI: <code>" line the device receives is
+# printed as "got <code>".
 import json
 import os
 import select
@@ -30,10 +35,24 @@ lock = threading.Lock()
 
 def send_later(lines, delay_ms):
     def write():
-        with lock:
-            for line in lines:
-                os.write(master, (line + "\n").encode())
+        for entry in lines:
+            if isinstance(entry, dict):
+                time.sleep(entry.get("after_ms", 0) / 1000.0)
+                entry = entry["line"]
+            with lock:
+                try:
+                    os.write(master, (entry + "\n").encode())
+                except OSError:
+                    # The server closed the port: the line is lost, as on a
+                    # board nothing reads
+                    pass
     threading.Timer(delay_ms / 1000.0, write).start()
+
+
+def reply(trigger):
+    command = replies.get(trigger)
+    if command:
+        send_later(command["send"], command.get("delay_ms", 0))
 
 
 # stdin is read unbuffered: a buffered readline() can take several commands
@@ -41,8 +60,10 @@ def send_later(lines, delay_ms):
 stdin = sys.stdin.fileno()
 commands = b""
 received = b""
+slave_open = False
 while True:
-    ready, _, _ = select.select([stdin, master], [], [])
+    # A timeout, so the slave opening (which makes nothing readable) is seen
+    ready, _, _ = select.select([stdin, master], [], [], 0.02)
     if stdin in ready:
         chunk = os.read(stdin, 4096)
         if not chunk:
@@ -55,21 +76,24 @@ while True:
                 replies[command["on"]] = command
             else:
                 send_later(command["send"], command.get("delay_ms", 0))
-    if master in ready:
-        try:
-            received += os.read(master, 1024)
-        except BlockingIOError:
-            continue
-        except OSError:
-            # No process has the slave open
-            time.sleep(0.01)
-            continue
-        while b"\n" in received:
-            raw, received = received.split(b"\n", 1)
-            text = raw.decode(errors="replace").strip()
-            if text.startswith("6BUI: "):
-                code = text[len("6BUI: "):]
-                print("got " + code, flush=True)
-                reply = replies.get(code)
-                if reply:
-                    send_later(reply["send"], reply.get("delay_ms", 0))
+    # With no process holding the slave, reading the master gives b"" or EIO.
+    try:
+        chunk = os.read(master, 1024)
+    except BlockingIOError:
+        chunk = None
+    except OSError:
+        chunk = b""
+    was_open, slave_open = slave_open, chunk != b""
+    if chunk:
+        received += chunk
+    elif not slave_open:
+        time.sleep(0.01)
+    if slave_open and not was_open:
+        reply("open")
+    while b"\n" in received:
+        raw, received = received.split(b"\n", 1)
+        text = raw.decode(errors="replace").strip()
+        if text.startswith("6BUI: "):
+            code = text[len("6BUI: "):]
+            print("got " + code, flush=True)
+            reply(code)

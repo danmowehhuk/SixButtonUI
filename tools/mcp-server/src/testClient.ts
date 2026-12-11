@@ -3,9 +3,10 @@
 // and returns, for each press, the screen the press led to.
 //
 // The device sends a screen only when it redraws, with no acknowledgement of
-// a press. So press() waits a while for a newer screen and takes none as
-// "nothing changed", waits past popups shown while an action runs, and takes
-// the last of a burst of redraws.
+// a press, and its display rows just after the screen. So press() waits a
+// while for anything newer and takes nothing as "nothing changed", takes the
+// last of a burst of redraws, and waits past popups shown while an action
+// runs.
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -42,13 +43,24 @@ export interface TestClientOptions {
   settleMs?: number;
   /** How long press() waits past popups shown while an action runs. */
   actionTimeoutMs?: number;
+  /** Which screens press() waits past; defaults to isTransientPopup. */
+  isTransient?: (s: Screen) => boolean;
 }
 
 const POLL_MS = 20;
 
-/** A popup the app shows while an action runs (e.g. "Saving..."), which goes away by itself. */
+/**
+ * A popup that isn't cancelable and has no id, as one the app shows while an
+ * action runs (e.g. "Saving..."). A timed or fatal popup looks the same on
+ * the wire; pass isTransient to tell them apart.
+ */
 export function isTransientPopup(s: Screen): boolean {
   return s.type === "POPUP" && !s.isCancelable && s.id === null;
+}
+
+interface Reading {
+  text: string;
+  screen: Screen;
 }
 
 function sleep(ms: number): Promise<void> {
@@ -60,6 +72,7 @@ export class SixButtonTestClient {
   private readonly noRedrawMs: number;
   private readonly settleMs: number;
   private readonly actionTimeoutMs: number;
+  private readonly isTransient: (s: Screen) => boolean;
 
   private constructor(
     private readonly client: Client,
@@ -68,6 +81,7 @@ export class SixButtonTestClient {
     this.noRedrawMs = options.noRedrawMs ?? 400;
     this.settleMs = options.settleMs ?? 100;
     this.actionTimeoutMs = options.actionTimeoutMs ?? 10000;
+    this.isTransient = options.isTransient ?? isTransientPopup;
   }
 
   static async start(options: TestClientOptions = {}): Promise<SixButtonTestClient> {
@@ -90,7 +104,8 @@ export class SixButtonTestClient {
   async connect(port?: string): Promise<Screen> {
     await this.call("connect", port ? { port } : {});
     this.sessionOpen = true;
-    return this.screen();
+    // The first screen's display rows follow it
+    return (await this.settle(await this.read())).screen;
   }
 
   async disconnect(): Promise<void> {
@@ -120,35 +135,28 @@ export class SixButtonTestClient {
 
   /** The last screen the device sent. */
   async screen(): Promise<Screen> {
-    const text = await this.call("read_view_model", {});
-    try {
-      return JSON.parse(text) as Screen;
-    } catch {
-      throw new Error(text);
-    }
+    return (await this.read()).screen;
   }
 
   /** Presses a button and returns the screen it led to (see the file comment). */
   async press(button: Button, long = false): Promise<Screen> {
-    let latest = await this.screen();
+    const before = await this.read();
     await this.call("press", { button, long });
-    latest = await this.newerThan(latest, this.noRedrawMs);
-    const actionEnds = Date.now() + this.actionTimeoutMs;
-    while (isTransientPopup(latest)) {
-      const waitMs = actionEnds - Date.now();
-      const next = waitMs > 0 ? await this.newerThan(latest, waitMs) : latest;
-      if (next === latest) {
-        throw new Error(`"${latest.interactive}" was still showing after ${this.actionTimeoutMs} ms`);
+    let latest = await this.newerThan(before, this.noRedrawMs);
+    if (latest.text !== before.text) {
+      const actionEnds = Date.now() + this.actionTimeoutMs;
+      latest = await this.settle(latest);
+      while (this.isTransient(latest.screen)) {
+        const waitMs = actionEnds - Date.now();
+        const next = waitMs > 0 ? await this.newerThan(latest, waitMs) : latest;
+        if (next.text === latest.text) {
+          throw new Error(`The action hadn't finished after ${this.actionTimeoutMs} ms: ` +
+            `"${latest.screen.title}" was still showing`);
+        }
+        latest = await this.settle(next);
       }
-      latest = next;
     }
-    let settled = false;
-    while (!settled) {
-      const next = await this.newerThan(latest, this.settleMs);
-      settled = next === latest;
-      latest = next;
-    }
-    return latest;
+    return latest.screen;
   }
 
   async up(times = 1): Promise<Screen> {
@@ -201,16 +209,37 @@ export class SixButtonTestClient {
     return screen;
   }
 
-  // Returns the first screen received after since, or since itself if none
-  // arrives within waitMs.
-  private async newerThan(since: Screen, waitMs: number): Promise<Screen> {
-    const ends = Date.now() + waitMs;
-    let screen = since;
-    while (screen.receivedAt === since.receivedAt && Date.now() < ends) {
-      await sleep(POLL_MS);
-      screen = await this.screen();
+  // The server's report of the last screen, as text (which changes when a
+  // screen or its display rows arrive) and parsed.
+  private async read(): Promise<Reading> {
+    const text = await this.call("read_view_model", {});
+    try {
+      return { text, screen: JSON.parse(text) as Screen };
+    } catch {
+      throw new Error(text);
     }
-    return screen.receivedAt === since.receivedAt ? since : screen;
+  }
+
+  // The first reading that differs from since, or the last one read if
+  // nothing changed within waitMs.
+  private async newerThan(since: Reading, waitMs: number): Promise<Reading> {
+    const ends = Date.now() + waitMs;
+    let reading = since;
+    while (reading.text === since.text && Date.now() < ends) {
+      await sleep(POLL_MS);
+      reading = await this.read();
+    }
+    return reading;
+  }
+
+  // Waits until nothing new has arrived for settleMs, and returns the last.
+  private async settle(latest: Reading): Promise<Reading> {
+    let next = await this.newerThan(latest, this.settleMs);
+    while (next.text !== latest.text) {
+      latest = next;
+      next = await this.newerThan(latest, this.settleMs);
+    }
+    return latest;
   }
 
   private async call(name: string, args: Record<string, unknown>): Promise<string> {

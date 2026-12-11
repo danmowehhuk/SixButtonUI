@@ -159,16 +159,20 @@ test("Down moves to the second item", async () => {
 ```
 
 The device sends a screen only when it redraws, without acknowledging a
-press, so `press()` (and `up()`, `down()`, `left()`, `right()`, `enter()`,
-`menu()`) returns the screen the press led to like this:
+press, and its display rows just after the screen. So `press()` (and `up()`,
+`down()`, `left()`, `right()`, `enter()`, `menu()`) returns the screen the
+press led to like this:
 
-- It waits up to `noRedrawMs` (400) for a newer screen. None means the press
-  changed nothing, and the current screen is returned.
-- While the newest screen is a popup the app shows during an action (a POPUP
-  that isn't cancelable and has no id, such as "Saving..."), it waits for the
-  next, failing after `actionTimeoutMs` (10000).
-- It then takes the last of a burst of redraws, waiting until `settleMs`
-  (100) passes with no newer screen.
+- It waits up to `noRedrawMs` (400) for anything new. Nothing means the press
+  changed nothing, and the current screen is returned. A redraw that can take
+  longer, such as one that reads a card first, needs a longer `noRedrawMs`.
+- It takes the last of a burst of redraws and display rows, waiting until
+  `settleMs` (100) passes with nothing new.
+- While that screen is transient, it waits for the next, failing after
+  `actionTimeoutMs` (10000). By default a screen is transient if
+  `isTransientPopup()` says so: a POPUP that isn't cancelable and has no id,
+  such as a "Saving..." message. A timed or fatal popup looks the same on the
+  wire, so pass `isTransient` to tell them apart.
 
 Other calls:
 
