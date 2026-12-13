@@ -181,6 +181,14 @@ Other calls:
 - `screen()` returns the last screen the device sent.
 - `pressUntil(button, done, maxPresses = 20)` presses until `done(screen)`.
 - `dismissPopup()` dismisses a popup that can be dismissed.
+- `passedScreens()` returns the screens the last press showed before the one
+  it returned, oldest first, such as the "Saving..." it waited past. A screen
+  whose display rows followed it counts once.
+- `typeText(text)` types into a text input whose cursor is on a blank
+  character. It presses Right between characters and, for each one, Down or
+  Up, whichever is fewer presses through `TEXT_CHARACTERS`: a space, `a`-`z`,
+  `A`-`Z`, `0`-`9`, then the symbols in ASCII order. It throws, before
+  pressing anything, on a character that isn't there.
 - `close()` ends the session and the server. It never throws, so a suite can
   always call it, even after a failure.
 

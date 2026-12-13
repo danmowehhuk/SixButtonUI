@@ -50,6 +50,14 @@ export interface TestClientOptions {
 const POLL_MS = 20;
 
 /**
+ * The characters a text input steps through, in order: Down moves one to
+ * the right, wrapping at the end, and Up one to the left.
+ */
+export const TEXT_CHARACTERS =
+  " abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789" +
+  "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
+
+/**
  * A popup that isn't cancelable and has no id, as one the app shows while an
  * action runs (e.g. "Saving..."). A timed or fatal popup looks the same on
  * the wire; pass isTransient to tell them apart.
@@ -63,12 +71,23 @@ interface Reading {
   screen: Screen;
 }
 
+// Whether two screens differ only in their display rows (and when they
+// arrived).
+function sameButRows(a: Screen, b: Screen): boolean {
+  const { display: _a, receivedAt: _ra, ...restA } = a;
+  const { display: _b, receivedAt: _rb, ...restB } = b;
+  return JSON.stringify(restA) === JSON.stringify(restB);
+}
+
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 export class SixButtonTestClient {
   private sessionOpen = false;
+  // Each distinct reading the current press has seen, oldest first
+  private seen: Reading[] = [];
+  private passed: Screen[] = [];
   private readonly noRedrawMs: number;
   private readonly settleMs: number;
   private readonly actionTimeoutMs: number;
@@ -140,6 +159,7 @@ export class SixButtonTestClient {
 
   /** Presses a button and returns the screen it led to (see the file comment). */
   async press(button: Button, long = false): Promise<Screen> {
+    this.seen = [];
     const before = await this.read();
     await this.call("press", { button, long });
     let latest = await this.newerThan(before, this.noRedrawMs);
@@ -156,7 +176,38 @@ export class SixButtonTestClient {
         latest = await this.settle(next);
       }
     }
+    this.passed = this.screensBefore(latest);
     return latest.screen;
+  }
+
+  /**
+   * The screens the last press() showed before the one it returned, oldest
+   * first. A screen whose display rows followed it counts once.
+   */
+  passedScreens(): Screen[] {
+    return this.passed;
+  }
+
+  /**
+   * Types text into a text input whose cursor is on a blank character,
+   * pressing Right between characters and, for each one, Down or Up,
+   * whichever takes fewer presses (see TEXT_CHARACTERS). Throws, before
+   * pressing anything, if text has a character the input can't show.
+   */
+  async typeText(text: string): Promise<Screen> {
+    const places = [...text].map((c) => TEXT_CHARACTERS.indexOf(c));
+    const unknown = [...text].filter((_, i) => places[i] < 0);
+    if (unknown.length > 0) {
+      throw new Error(`Can't type ${unknown.map((c) => JSON.stringify(c)).join(", ")}`);
+    }
+    let screen = await this.screen();
+    for (let i = 0; i < places.length; i++) {
+      if (i > 0) screen = await this.press("RT");
+      const down = places[i];
+      const up = TEXT_CHARACTERS.length - down;
+      screen = down <= up ? await this.pressTimes("DN", down) : await this.pressTimes("UP", up);
+    }
+    return screen;
   }
 
   async up(times = 1): Promise<Screen> {
@@ -229,7 +280,20 @@ export class SixButtonTestClient {
       await sleep(POLL_MS);
       reading = await this.read();
     }
+    if (reading.text !== since.text) this.seen.push(reading);
     return reading;
+  }
+
+  // The screens seen before last, leaving out one that differs from the
+  // reading after it only in its display rows.
+  private screensBefore(last: Reading): Screen[] {
+    const end = this.seen.indexOf(last);
+    const readings = end < 0 ? [] : this.seen.slice(0, end + 1);
+    const screens: Screen[] = [];
+    for (let i = 0; i + 1 < readings.length; i++) {
+      if (!sameButRows(readings[i].screen, readings[i + 1].screen)) screens.push(readings[i].screen);
+    }
+    return screens;
   }
 
   // Waits until nothing new has arrived for settleMs, and returns the last.

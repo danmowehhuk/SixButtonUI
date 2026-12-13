@@ -167,6 +167,54 @@ test("a transient popup that never ends fails", async () => {
   });
 });
 
+test("passedScreens keeps a transient popup the press waited past", async () => {
+  await withSession({}, async (client, device) => {
+    device.on("EN", [SAVING, { line: screenLine("done"), after_ms: 300 }]);
+    assert.equal((await client.press("EN")).interactive, "done");
+    assert.deepEqual(client.passedScreens().map((s) => s.title), ["Saving..."]);
+  });
+});
+
+test("passedScreens keeps a short popup", async () => {
+  await withSession({}, async (client, device) => {
+    device.on("EN", [SAVING, { line: screenLine("done"), after_ms: 40 }]);
+    assert.equal((await client.press("EN")).interactive, "done");
+    assert.deepEqual(client.passedScreens().map((s) => s.title), ["Saving..."]);
+  });
+});
+
+test("passedScreens leaves out a screen whose rows followed it", async () => {
+  await withSession({}, async (client, device) => {
+    device.on("DN", [screenLine("b"), { line: displayLine("b row"), after_ms: 30 }]);
+    assert.deepEqual((await client.press("DN")).display, ["b row"]);
+    assert.deepEqual(client.passedScreens(), []);
+  });
+});
+
+test("passedScreens is empty after a press with no redraw", async () => {
+  await withSession({ noRedrawMs: 100 }, async (client, device) => {
+    device.on("EN", [SAVING, { line: screenLine("done"), after_ms: 300 }]);
+    await client.press("EN");
+    await client.press("UP");
+    assert.deepEqual(client.passedScreens(), []);
+  });
+});
+
+test("typeText presses the fewest steps per character", async () => {
+  await withSession({ noRedrawMs: 30 }, async (client, device) => {
+    await client.typeText("aB~");
+    const expected = ["DN", "RT", ...Array(28).fill("DN"), "RT", "UP"];
+    assert.deepEqual(device.got, expected);
+  });
+});
+
+test("typeText refuses a character it can't type", async () => {
+  await withSession({ noRedrawMs: 30 }, async (client, device) => {
+    await assert.rejects(client.typeText("aé"));
+    assert.deepEqual(device.got, []);
+  });
+});
+
 test("long press sends the long code", async () => {
   await withSession({ noRedrawMs: 100 }, async (client, device) => {
     await client.press("DN", true);
